@@ -51,14 +51,17 @@ class AccessView(BaseView):
         self.rule_text = ctk.CTkLabel(box, text_color=theme.MUTED, anchor="w", justify="left",
                                       wraplength=640)
         self.rule_text.grid(row=1, column=1, sticky="ew", pady=(2, 12), padx=(0, 16))
-        # wrap the text to the space actually left of the switch/badge column
-        # (ctk multiplies wraplength by the DPI scaling, so divide it back out)
-        self.rule_text.bind("<Configure>", lambda e: self.rule_text.configure(
-            wraplength=max(300, e.width - 8) / ctk.ScalingTracker.get_widget_scaling(self.rule_text)))
+        # Wrap the text to the space left of the switch/badge column. Measure the banner, not
+        # the label: the label's own size depends on its wraplength, so reacting to the
+        # label's <Configure> re-wraps it forever (an endless loop at 100% / 150% scaling).
+        self._banner = box
+        self._wrap_w = None
+        box.bind("<Configure>", self._on_banner_resize)
         self.enforce_var = ctk.BooleanVar(value=self.vm.enforce_on.value)
-        ctk.CTkSwitch(box, text=self.t("access.enforce"), variable=self.enforce_var,
+        self.switch = ctk.CTkSwitch(box, text=self.t("access.enforce"), variable=self.enforce_var,
                       font=ctk.CTkFont(size=13, weight="bold"), progress_color=theme.SUCCESS_BTN,
-                      command=self._toggle_enforce).grid(row=0, column=2, sticky="e", padx=(0, 18), pady=(12, 0))
+                      command=self._toggle_enforce)
+        self.switch.grid(row=0, column=2, sticky="e", padx=(0, 18), pady=(12, 0))
         self.admin_lbl = ctk.CTkLabel(box, text="  " + self.t("access.need_admin") + "  ",
                                       fg_color=theme.DANGER, text_color="white", corner_radius=6,
                                       font=ctk.CTkFont(size=12, weight="bold"))
@@ -97,6 +100,23 @@ class AccessView(BaseView):
         ctk.CTkButton(bar, text=self.t("access.do_allow"), width=150, height=34,
                       fg_color=theme.SUCCESS_BTN, hover_color=theme.SUCCESS_BTNH,
                       command=lambda: self._set(True)).pack(side="right", padx=(0, 10))
+
+    def _on_banner_resize(self, e):
+        if e.width == self._wrap_w:          # height-only change (e.g. text re-wrapped)
+            return
+        self._wrap_w = e.width
+        self.after_idle(self._rewrap)
+
+    def _rewrap(self):
+        try:
+            box = self._banner
+            scale = ctk.ScalingTracker.get_widget_scaling(self.rule_text)
+            right = box.grid_bbox(column=2, row=0)[2]          # switch / admin-badge column
+            avail = box.winfo_width() - self.rule_text.winfo_x() - right - 16 * scale
+            # ctk multiplies wraplength by the DPI scaling, so divide it back out
+            self.rule_text.configure(wraplength=max(300, avail) / scale)
+        except Exception:
+            pass                                               # view destroyed meanwhile
 
     # ---- observers ----
     def _refill(self):
