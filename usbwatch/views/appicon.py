@@ -15,8 +15,12 @@ import zlib
 
 from .. import config
 
-_ICO = os.path.join(config.DATA, "usbwatch_icon_v3.ico")
+_ICO = os.path.join(config.DATA, "usbwatch_icon_v4.ico")
 _SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
+# The runtime icon (title bar, taskbar, tray) is read by Tk's own .ico parser, which expects
+# every image to be a BMP/DIB. Leave out the PNG-compressed 256 px image there; it is only
+# needed in the exe icon (assets\usbwatch.ico), which Windows itself reads.
+_RUNTIME_SIZES = (16, 20, 24, 32, 40, 48, 64)
 
 _TOP = (0x3B, 0x82, 0xF6)       # #3b82f6  gradient top (theme ACCENT)
 _BOTTOM = (0x1D, 0x4E, 0xD8)    # #1d4ed8  gradient bottom
@@ -103,9 +107,9 @@ def _dib(n, rows):
     return header + xor + and_mask
 
 
-def _build_ico():
+def _build_ico(sizes=_SIZES):
     images = []
-    for n in _SIZES:
+    for n in sizes:
         rows = _render(n)
         images.append((n, _png(n, rows) if n >= 256 else _dib(n, rows)))
     out = struct.pack("<HHH", 0, 1, len(images))
@@ -120,8 +124,10 @@ def ico_path():
     """Return a path to the generated .ico (written once), or None on failure."""
     try:
         if not os.path.exists(_ICO):
-            with open(_ICO, "wb") as f:
-                f.write(_build_ico())
+            tmp = _ICO + ".tmp"                 # never leave a half-written icon behind
+            with open(tmp, "wb") as f:
+                f.write(_build_ico(_RUNTIME_SIZES))
+            os.replace(tmp, _ICO)
         return _ICO
     except OSError:
         return None

@@ -3,7 +3,7 @@ import sys
 
 import customtkinter as ctk
 
-from . import config, single_instance
+from . import config, crashlog, single_instance
 from .services import settings_service, system_service
 from .views import theme
 from .views.auth_view import AuthWindow
@@ -11,6 +11,8 @@ from .views.main_window import MainWindow
 
 
 def run():
+    crashlog.install()                   # errors -> logs\crash.log (the exe has no console)
+
     # One copy only: a second launch just brings the running one to the front.
     if not single_instance.acquire():
         single_instance.signal_existing()
