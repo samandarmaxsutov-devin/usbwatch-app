@@ -55,7 +55,7 @@ class AccessView(BaseView):
         # the label: the label's own size depends on its wraplength, so reacting to the
         # label's <Configure> re-wraps it forever (an endless loop at 100% / 150% scaling).
         self._banner = box
-        self._wrap_w = None
+        self._wrap_w = self._prev_w = self._wrap_job = None
         box.bind("<Configure>", self._on_banner_resize)
         self.enforce_var = ctk.BooleanVar(value=self.vm.enforce_on.value)
         self.switch = ctk.CTkSwitch(box, text=self.t("access.enforce"), variable=self.enforce_var,
@@ -104,10 +104,15 @@ class AccessView(BaseView):
     def _on_banner_resize(self, e):
         if e.width == self._wrap_w:          # height-only change (e.g. text re-wrapped)
             return
-        self._wrap_w = e.width
-        self.after_idle(self._rewrap)
+        if e.width == self._prev_w:          # ping-pong between two widths: settle, stop
+            return
+        self._prev_w, self._wrap_w = self._wrap_w, e.width
+        if self._wrap_job:                   # debounce: re-wrap once the size settles
+            self.after_cancel(self._wrap_job)
+        self._wrap_job = self.after(80, self._rewrap)
 
     def _rewrap(self):
+        self._wrap_job = None
         try:
             box = self._banner
             scale = ctk.ScalingTracker.get_widget_scaling(self.rule_text)

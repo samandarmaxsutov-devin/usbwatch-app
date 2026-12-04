@@ -48,4 +48,6 @@ def run():
     settings_service.ensure_autostart()   # always run in background from the next boot
     app = MainWindow()
     app.start()                          # start() hides to tray when launched with --autostart
+    crashlog.watch(app)                  # UI frozen 15 s -> stack dump in crash.log
     app.mainloop()
+    crashlog.unwatch()

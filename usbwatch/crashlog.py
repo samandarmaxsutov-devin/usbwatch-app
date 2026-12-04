@@ -64,3 +64,27 @@ def install():
     import tkinter
     tkinter.Tk.report_callback_exception = (
         lambda _self, exc_type, exc, tb: _write("tk callback", exc_type, exc, tb))
+
+
+def watch(root, timeout=15):
+    """Hang detector ("Not responding"): a heartbeat on the Tk loop re-arms a faulthandler
+    timer every second. If the UI thread stops for `timeout` seconds, faulthandler's own C
+    thread (which needs no GIL) writes every thread's stack to crash.log, repeating while
+    the hang lasts, so the log shows exactly where the program is stuck."""
+    if not _file:
+        return
+
+    def beat():
+        try:
+            faulthandler.dump_traceback_later(timeout, repeat=True, file=_file)
+            root.after(1000, beat)
+        except Exception:
+            pass
+    beat()
+
+
+def unwatch():
+    try:
+        faulthandler.cancel_dump_traceback_later()
+    except Exception:
+        pass
